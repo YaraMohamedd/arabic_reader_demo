@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/audio_player_handle.dart';
+import '../cubit/audio_cubit.dart';
 import '../cubit/reader_cubit.dart';
 import '../cubit/settings_cubit.dart';
 import '../data/models/passage.dart';
+import 'audio_bar.dart';
 
 /// The reader: RTL text, adjustable type, and the position it was left at.
 class ReaderPage extends StatefulWidget {
@@ -18,6 +21,7 @@ class ReaderPage extends StatefulWidget {
 class _ReaderPageState extends State<ReaderPage> {
   final ScrollController _controller = ScrollController();
   late final ReaderCubit _cubit;
+  AudioCubit? _audio;
   StreamSubscription<ReaderState>? _subscription;
   bool _positionRestored = false;
 
@@ -25,6 +29,13 @@ class _ReaderPageState extends State<ReaderPage> {
   void initState() {
     super.initState();
     _cubit = context.read<ReaderCubit>();
+    final audioAsset = _cubit.state.passage.audioAsset;
+    if (audioAsset != null) {
+      _audio = AudioCubit(
+        context.read<AudioHandleFactory>().create(),
+        audioAsset,
+      );
+    }
     _subscription = _cubit.stream.listen((state) {
       if (state.status == ReaderStatus.ready) {
         _restoreScrollOffset(state.initialOffset);
@@ -39,6 +50,7 @@ class _ReaderPageState extends State<ReaderPage> {
       unawaited(_cubit.savePosition(_controller.offset));
     }
     unawaited(_subscription?.cancel());
+    unawaited(_audio?.close());
     _controller.dispose();
     super.dispose();
   }
@@ -92,6 +104,12 @@ class _ReaderPageState extends State<ReaderPage> {
               ),
             ],
           ),
+          bottomNavigationBar: _audio == null
+              ? null
+              : BlocProvider<AudioCubit>.value(
+                  value: _audio!,
+                  child: const AudioBar(),
+                ),
           body: state.status == ReaderStatus.restoring
               ? const Center(child: CircularProgressIndicator())
               : NotificationListener<ScrollEndNotification>(
@@ -125,7 +143,9 @@ class _ReaderPageState extends State<ReaderPage> {
                               : TextAlign.start,
                           style: TextStyle(
                             fontSize: settings.fontSize,
-                            height: passage.kind == PassageKind.poem ? 2.2 : 1.9,
+                            height: passage.kind == PassageKind.poem
+                                ? 2.2
+                                : 1.9,
                           ),
                         ),
                         if (state.errorMessage != null) ...<Widget>[

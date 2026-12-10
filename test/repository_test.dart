@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:arabic_reader_demo/data/local/app_database.dart';
 import 'package:arabic_reader_demo/data/models/passage.dart';
 import 'package:arabic_reader_demo/data/models/reader_settings.dart';
@@ -47,10 +49,7 @@ void main() {
       path: inMemoryDatabasePath,
     );
     source = _FakeSource(_seed);
-    repository = SqflitePassageRepository(
-      database: database,
-      source: source,
-    );
+    repository = SqflitePassageRepository(database: database, source: source);
   });
 
   tearDown(() async {
@@ -125,6 +124,75 @@ void main() {
     });
   });
 
+  group('SqflitePassageRepository audio', () {
+    test('keeps a passage recording through the cache', () async {
+      source.passages = const <Passage>[
+        Passage(
+          id: 'spoken',
+          title: 'نص مسموع',
+          author: 'كاتب',
+          body: 'نصّ',
+          audioAsset: 'assets/audio/udhr-art1-ar.ogg',
+        ),
+      ];
+
+      final first = await repository.loadLibrary();
+      expect(first.passages.single.audioAsset, 'assets/audio/udhr-art1-ar.ogg');
+
+      final cached = await repository.loadLibrary();
+      expect(cached.fromCache, isTrue);
+      expect(
+        cached.passages.single.audioAsset,
+        'assets/audio/udhr-art1-ar.ogg',
+      );
+      expect(cached.passages.single.hasAudio, isTrue);
+    });
+
+    test('upgrades a version 1 cache that has no audio column', () async {
+      final directory = Directory.systemTemp.createTempSync('arabic_reader');
+      final path = '${directory.path}/v1.db';
+      final legacy = await databaseFactoryFfiNoIsolate.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE passages (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                author TEXT NOT NULL,
+                body TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                source TEXT,
+                position INTEGER NOT NULL,
+                cached_at INTEGER NOT NULL
+              )
+            ''');
+          },
+        ),
+      );
+      await legacy.close();
+
+      final upgraded = AppDatabase(
+        factory: databaseFactoryFfiNoIsolate,
+        path: path,
+      );
+      final repository = SqflitePassageRepository(
+        database: upgraded,
+        source: _FakeSource(_seed),
+      );
+      addTearDown(() async {
+        await upgraded.close();
+        directory.deleteSync(recursive: true);
+      });
+
+      final snapshot = await repository.loadLibrary();
+
+      expect(snapshot.passages, hasLength(2));
+      expect(snapshot.passages.first.audioAsset, isNull);
+    });
+  });
+
   group('SqflitePassageRepository reading state', () {
     test('round-trips the reading position', () async {
       await repository.saveReadingPosition('one', 421.5);
@@ -170,6 +238,28 @@ void main() {
 
       expect(passage.kind, PassageKind.poem);
       expect(passage.source, 'https://example.org/p');
+    });
+
+    test('reads the bundled recording and ignores a blank one', () {
+      final spoken = Passage.fromJson(const <String, dynamic>{
+        'id': 'p',
+        'title': 't',
+        'author': 'a',
+        'body': 'b',
+        'audio': 'assets/audio/udhr-art1-ar.ogg',
+      });
+      final silent = Passage.fromJson(const <String, dynamic>{
+        'id': 'q',
+        'title': 't',
+        'author': 'a',
+        'body': 'b',
+        'audio': '',
+      });
+
+      expect(spoken.audioAsset, 'assets/audio/udhr-art1-ar.ogg');
+      expect(spoken.hasAudio, isTrue);
+      expect(silent.audioAsset, isNull);
+      expect(silent.hasAudio, isFalse);
     });
   });
 }

@@ -138,6 +138,7 @@ class SqflitePassageRepository implements PassageRepository {
           'body': passage.body,
           'kind': passage.kind.name,
           'source': passage.source,
+          'audio': passage.audioAsset,
           'position': index,
           'cached_at': cachedAtMillis,
         });
@@ -152,6 +153,7 @@ class SqflitePassageRepository implements PassageRepository {
     body: row['body'] as String,
     kind: row['kind'] == 'poem' ? PassageKind.poem : PassageKind.prose,
     source: row['source'] as String?,
+    audioAsset: row['audio'] as String?,
   );
 }
 

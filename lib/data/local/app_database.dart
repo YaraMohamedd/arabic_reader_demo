@@ -10,7 +10,7 @@ class AppDatabase {
     : _factory = factory ?? databaseFactory;
 
   static const String fileName = 'arabic_reader.db';
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   final DatabaseFactory _factory;
   final String? _path;
@@ -31,6 +31,7 @@ class AppDatabase {
       options: OpenDatabaseOptions(
         version: schemaVersion,
         onCreate: _createSchema,
+        onUpgrade: _upgradeSchema,
       ),
     );
   }
@@ -44,6 +45,7 @@ class AppDatabase {
         body TEXT NOT NULL,
         kind TEXT NOT NULL,
         source TEXT,
+        audio TEXT,
         position INTEGER NOT NULL,
         cached_at INTEGER NOT NULL
       )
@@ -61,6 +63,14 @@ class AppDatabase {
         value TEXT NOT NULL
       )
     ''');
+  }
+
+  /// v2 added the `audio` column, which keeps a passage's recording through the
+  /// cache. Rows written by v1 simply have no recording.
+  Future<void> _upgradeSchema(Database db, int from, int to) async {
+    if (from < 2) {
+      await db.execute('ALTER TABLE passages ADD COLUMN audio TEXT');
+    }
   }
 
   Future<void> close() async {

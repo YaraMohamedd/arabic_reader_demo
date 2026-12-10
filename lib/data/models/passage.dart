@@ -7,6 +7,7 @@ class Passage {
     required this.body,
     this.kind = PassageKind.prose,
     this.source,
+    this.audioAsset,
   });
 
   factory Passage.fromJson(Map<String, dynamic> json) {
@@ -14,13 +15,17 @@ class Passage {
     final title = json['title'];
     final author = json['author'];
     final body = json['body'];
-    if (id is! String || title is! String || author is! String || body is! String) {
+    if (id is! String ||
+        title is! String ||
+        author is! String ||
+        body is! String) {
       throw const FormatException(
         'Every passage needs string "id", "title", "author" and "body" fields.',
       );
     }
     final kind = json['kind'];
     final source = json['source'];
+    final audio = json['audio'];
     return Passage(
       id: id,
       title: title,
@@ -28,6 +33,7 @@ class Passage {
       body: body,
       kind: kind == 'poem' ? PassageKind.poem : PassageKind.prose,
       source: source is String ? source : null,
+      audioAsset: audio is String && audio.isNotEmpty ? audio : null,
     );
   }
 
@@ -39,6 +45,13 @@ class Passage {
 
   /// Where the text came from, kept so the demo can show its provenance.
   final String? source;
+
+  /// The recording bundled for this text, if there is one. Only the passage
+  /// whose reading was actually recorded carries one; the rest stay silent
+  /// rather than play something that does not match the words on screen.
+  final String? audioAsset;
+
+  bool get hasAudio => audioAsset != null;
 
   /// A one-line teaser for the library list.
   String get preview {
