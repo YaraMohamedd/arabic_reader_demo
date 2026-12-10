@@ -72,7 +72,7 @@ void main() {
 
     expect(find.text(_longTitle), findsOneWidget);
     expect(find.textContaining('ابن المقفع'), findsOneWidget);
-    expect(find.textContaining('تُعرض النسخ المحفوظة'), findsOneWidget);
+    expect(find.byKey(const Key('cache-banner')), findsOneWidget);
   });
 
   testWidgets('opens the passage in a right-to-left reader', (tester) async {

@@ -84,6 +84,7 @@ class _CacheBanner extends StatelessWidget {
         ? 'تُعرض النسخ المحفوظة على الجهاز.'
         : 'نسخ محفوظة على الجهاز، آخر تحديث $stamp';
     return Container(
+      key: const Key('cache-banner'),
       width: double.infinity,
       color: theme.colorScheme.surfaceContainerHighest,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
